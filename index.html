@@ -14,21 +14,34 @@ select,input,button{font:inherit;border-radius:10px;border:1px solid var(--line)
 input:focus,select:focus{border-color:var(--accent)}
 button{cursor:pointer;background:var(--accent);border-color:transparent;color:white;font-weight:650}
 button:hover{filter:brightness(1.08)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;padding:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:330px}
-.bar{display:flex;gap:8px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:420px}
+.bar{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .badge{font-size:11px;font-weight:800;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:#26314a;color:#cdd7ea}
-.name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
-.icon{width:26px;height:26px;border:0;background:none;color:var(--muted);font-size:16px;border-radius:8px}.icon:hover{color:#ff6b6b;background:#1a2233}
-.frame{position:relative;flex:1;background:#000}.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.badge.tiktok{background:#3a1d33;color:#ff9ecb}
+.name{flex:1;min-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+.icon{width:28px;height:28px;border:0;background:none;color:var(--muted);font-size:15px;border-radius:8px}.icon:hover{color:#ff6b6b;background:#1a2233}
+.change{background:#1a2233;border:1px solid var(--line);color:#cdd7ea;font-size:12px;padding:6px 9px;border-radius:8px}.change:hover{border-color:var(--accent);color:white}
+.split{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 280px;min-height:0}
+.video{position:relative;background:#000;min-width:0}.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.chat{border-left:1px solid var(--line);background:#0d1320;position:relative;min-width:0}
+.chat iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.chat-title{position:absolute;top:0;left:0;right:0;z-index:2;padding:5px 8px;font-size:11px;color:var(--muted);background:rgba(13,19,32,.9);border-bottom:1px solid var(--line)}
+.kick-volume{display:flex;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);background:#0d1320}
+.kick-volume input{flex:1;accent-color:var(--accent);padding:0}
+.kick-volume span{font-size:12px;color:var(--muted);width:42px;text-align:right}
+.tiktok-card{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:22px;background:linear-gradient(160deg,#111827,#251227)}
+.tiktok-card h3{margin:0;font-size:18px}.tiktok-card p{margin:0;color:var(--muted);font-size:13px;max-width:34ch}
+.tiktok-card a{display:inline-block;text-decoration:none;background:#fe2c55;color:white;font-weight:700;padding:11px 18px;border-radius:999px}
 .empty{padding:40px;text-align:center;color:var(--muted)}
 .notice{padding:10px 18px;color:#ffd166;font-size:13px;border-bottom:1px solid var(--line)}
-@media(max-width:760px){.add{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+@media(max-width:1100px){.split{grid-template-columns:1fr;grid-template-rows:minmax(260px,1fr) 240px}.chat{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.add{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header><div><h1>Multistream</h1><div class="tag">Twitch · Kick · TikTok Live · YouTube</div></div><button id="clear">Vaciar todo</button></header>
-<div class="notice">Consejo: para oír varios streams, silencia todos menos uno. TikTok puede bloquear la reproducción dentro de la página; en ese caso usa el botón “Abrir”.</div>
+<div class="notice">Máximo 2 streams por fila. Cada stream incluye su chat a la derecha. TikTok Live se abre en una pestaña porque TikTok bloquea su reproducción dentro de otras webs.</div>
 <form class="add" id="form">
 <select id="platform"><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="tiktok">TikTok Live</option><option value="youtube">YouTube</option></select>
 <input id="query" placeholder="Canal, @usuario, URL o ID de vídeo" required>
@@ -39,61 +52,74 @@ button:hover{filter:brightness(1.08)}
 const grid=document.getElementById('grid'),empty=document.getElementById('empty');
 const host=location.hostname||'localhost';
 const badges={twitch:'Twitch',kick:'Kick',tiktok:'TikTok',youtube:'YouTube'};
-
-function buildUrl(p,q){
- q=q.trim();
- if(p==='twitch'){
-   let ch=q.replace(/^https?:\/\/(www\.)?twitch\.tv\//i,'').split(/[?/]/)[0];
-   return 'https://player.twitch.tv/?channel='+encodeURIComponent(ch)+'&parent='+encodeURIComponent(host)+'&autoplay=true&muted=true';
- }
- if(p==='kick'){
-   let u=q.replace(/^https?:\/\/(www\.)?kick\.com\//i,'').split(/[?/]/)[0];
-   return 'https://player.kick.com/'+encodeURIComponent(u);
- }
- if(p==='youtube'){
-   let id=q;
-   let m=q.match(/(?:v=|youtu\.be\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/);
-   if(m)id=m[1];
-   else if(/^UC[\w-]{22}$/.test(q))return 'https://www.youtube.com/embed/live_stream?channel='+q+'&autoplay=1&mute=1';
-   else if(q.startsWith('http')){try{const u=new URL(q);id=u.searchParams.get('v')||u.pathname.split('/').pop()}catch(e){}}
-   return 'https://www.youtube.com/embed/'+encodeURIComponent(id)+'?autoplay=1&mute=1&rel=0';
- }
- if(p==='tiktok'){
-   let u=q.replace(/^@/,'');
-   if(q.startsWith('http'))return q;
-   return 'https://www.tiktok.com/@'+encodeURIComponent(u)+'/live';
- }
+function channel(q,re){return q.replace(re,'').split(/[?/]/)[0]}
+function twitchChannel(q){return channel(q,/^https?:\/\/(www\.)?twitch\.tv\//i)}
+function kickChannel(q){return channel(q,/^https?:\/\/(www\.)?kick\.com\//i)}
+function ytId(q){
+ let m=q.match(/(?:v=|youtu\.be\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+ if(m)return m[1];
+ if(q.startsWith('http')){try{const u=new URL(q);return u.searchParams.get('v')||u.pathname.split('/').pop()}catch(e){}}
  return q;
 }
-
-function openUrl(p,q){
- if(p==='twitch')return 'https://www.twitch.tv/'+q.replace(/^https?:\/\/(www\.)?twitch\.tv\//i,'').split(/[?/]/)[0];
- if(p==='kick')return 'https://kick.com/'+q.replace(/^https?:\/\/(www\.)?kick\.com\//i,'').split(/[?/]/)[0];
- if(p==='tiktok')return buildUrl(p,q);
- return q.startsWith('http')?q:'https://www.youtube.com/watch?v='+q;
+function videoUrl(p,q){
+ q=q.trim();
+ if(p==='twitch')return 'https://player.twitch.tv/?channel='+encodeURIComponent(twitchChannel(q))+'&parent='+encodeURIComponent(host)+'&autoplay=true&muted=true';
+ if(p==='kick')return 'https://player.kick.com/'+encodeURIComponent(kickChannel(q));
+ if(p==='youtube'){
+  if(/^UC[\w-]{22}$/.test(q))return 'https://www.youtube.com/embed/live_stream?channel='+q+'&autoplay=1&mute=1';
+  return 'https://www.youtube.com/embed/'+encodeURIComponent(ytId(q))+'?autoplay=1&mute=1&rel=0';
+ }
+ if(p==='tiktok')return q.startsWith('http')?q:'https://www.tiktok.com/@'+encodeURIComponent(q.replace(/^@/,''))+'/live';
+ return q;
 }
-
-function add(platform,query){
- const items=load(); if(items.some(i=>i.platform===platform&&i.query.toLowerCase()===query.toLowerCase()))return;
- items.push({platform,query,id:crypto.randomUUID()});save(items);render();
+function chatUrl(p,q){
+ if(p==='twitch')return 'https://www.twitch.tv/embed/'+encodeURIComponent(twitchChannel(q))+'/chat?parent='+encodeURIComponent(host)+'&darkpopout';
+ if(p==='youtube'){
+  if(/^UC[\w-]{22}$/.test(q))return '';
+  return 'https://www.youtube.com/live_chat?v='+encodeURIComponent(ytId(q))+'&embed_domain='+encodeURIComponent(host)+'&dark_theme=1';
+ }
+ if(p==='kick')return 'https://kick.com/popout/'+encodeURIComponent(kickChannel(q))+'/chat';
+ return '';
+}
+function openUrl(p,q){
+ if(p==='twitch')return 'https://www.twitch.tv/'+twitchChannel(q);
+ if(p==='kick')return 'https://kick.com/'+kickChannel(q);
+ return videoUrl(p,q);
 }
 function load(){try{return JSON.parse(localStorage.getItem('multistream')||'[]')}catch(e){return[]}}
 function save(x){localStorage.setItem('multistream',JSON.stringify(x))}
+function add(platform,query){const items=load();if(items.some(i=>i.platform===platform&&i.query.toLowerCase()===query.toLowerCase()))return;items.push({platform,query,id:crypto.randomUUID(),volume:70});save(items);render()}
 function remove(id){save(load().filter(i=>i.id!==id));render()}
+function changeChannel(id){const items=load();const it=items.find(i=>i.id===id);if(!it)return;const nuevo=prompt('Nuevo canal, @usuario, URL o ID:',it.query);if(nuevo&&nuevo.trim()){it.query=nuevo.trim();save(items);render()}}
+function setKickVolume(id,value){const items=load();const it=items.find(i=>i.id===id);if(!it)return;it.volume=Number(value);save(items);const f=document.querySelector('[data-video-id="'+id+'"]');if(f){try{f.contentWindow.postMessage({event:'kick:volume',volume:Number(value)/100},'*')}catch(e){}}}
 
 function render(){
  const items=load();grid.innerHTML='';empty.style.display=items.length?'none':'block';
  items.forEach(i=>{
   const card=document.createElement('div');card.className='card';
-  card.innerHTML=`<div class="bar"><span class="badge">${badges[i.platform]}</span><span class="name">${i.query}</span>
-  <button class="icon" title="Abrir en la plataforma" onclick="window.open('${openUrl(i.platform,i.query).replace(/'/g,"\\'")}','_blank')">↗</button>
-  <button class="icon" title="Quitar" data-id="${i.id}">✕</button></div>
-  <div class="frame"><iframe src="${buildUrl(i.platform,i.query)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
+  const open=String(openUrl(i.platform,i.query)).replace(/'/g,"\\'");
+  const chat=chatUrl(i.platform,i.query);
+  let body='';
+  if(i.platform==='tiktok'){
+   body=`<div class="tiktok-card"><h3>TikTok Live</h3><p>TikTok bloquea la reproducción de directos dentro de páginas externas.</p><a href="${open}" target="_blank" rel="noopener">Abrir en TikTok ↗</a></div>`;
+  }else{
+   body=`<div class="split"><div class="video"><iframe data-video-id="${i.id}" src="${videoUrl(i.platform,i.query)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+   <div class="chat"><div class="chat-title">Chat</div>${chat?`<iframe src="${chat}" loading="lazy"></iframe>`:'<div class="tiktok-card"><p>El chat no está disponible para este vídeo o canal.</p></div>'}</div></div>`;
+   if(i.platform==='kick'){
+    body+=`<div class="kick-volume"><span>🔊</span><input type="range" min="0" max="100" value="${i.volume??70}" data-kick="${i.id}"><span id="vol-${i.id}">${i.volume??70}%</span></div>`;
+   }
+  }
+  card.innerHTML=`<div class="bar"><span class="badge ${i.platform==='tiktok'?'tiktok':''}">${badges[i.platform]}</span><span class="name">${i.query}</span>
+  <button class="change" data-change="${i.id}">Cambiar canal</button>
+  <button class="icon" title="Abrir en la plataforma" onclick="window.open('${open}','_blank')">↗</button>
+  <button class="icon" title="Quitar" data-id="${i.id}">✕</button></div>${body}`;
   card.querySelector('[data-id]').onclick=()=>remove(i.id);
+  card.querySelector('[data-change]').onclick=()=>changeChannel(i.id);
+  const vol=card.querySelector('[data-kick]');
+  if(vol){vol.oninput=e=>{document.getElementById('vol-'+i.id).textContent=e.target.value+'%';setKickVolume(i.id,e.target.value)}}
   grid.appendChild(card);
  });
 }
-
 document.getElementById('form').onsubmit=e=>{e.preventDefault();add(platform.value,query.value);query.value='';query.focus()};
 document.getElementById('clear').onclick=()=>{if(confirm('¿Quitar todos los streams?')){save([]);render()}};
 render();
